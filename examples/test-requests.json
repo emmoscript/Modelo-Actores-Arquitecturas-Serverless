@@ -1,0 +1,224 @@
+{
+  "examples": [
+    {
+      "description": "Suma básica de números",
+      "endpoint": "POST /process",
+      "request": {
+        "taskType": "sum",
+        "data": [1, 2, 3, 4, 5],
+        "taskId": "test-sum-001"
+      },
+      "expected_result": 15
+    },
+    {
+      "description": "Suma con números decimales",
+      "endpoint": "POST /process", 
+      "request": {
+        "taskType": "sum",
+        "data": [1.5, 2.7, 3.2, 4.1],
+        "taskId": "test-sum-002"
+      },
+      "expected_result": 11.5
+    },
+    {
+      "description": "Procesamiento de string simple",
+      "endpoint": "POST /process",
+      "request": {
+        "taskType": "stringProcess",
+        "data": "Hello World, This is a Test!",
+        "taskId": "test-string-001"
+      },
+      "expected_pattern": "PROCESSED[HELLO_WORLD_THIS_IS_A_TEST]_LENGTH[*]_WORKER[*]_TASKS[*]"
+    },
+    {
+      "description": "String con caracteres especiales",
+      "endpoint": "POST /process",
+      "request": {
+        "taskType": "stringProcess", 
+        "data": "Testing @#$% Special Characters & Symbols!",
+        "taskId": "test-string-002"
+      },
+      "expected_pattern": "PROCESSED[TESTING_SPECIAL_CHARACTERS_SYMBOLS]_LENGTH[*]_WORKER[*]_TASKS[*]"
+    },
+    {
+      "description": "Test de fallo simulado - suma",
+      "endpoint": "POST /process",
+      "request": {
+        "taskType": "sum",
+        "data": [10, 20, 30],
+        "taskId": "test-failure-001",
+        "shouldFail": true
+      },
+      "expected": "error_response_with_restart"
+    },
+    {
+      "description": "Test de fallo simulado - string",
+      "endpoint": "POST /process", 
+      "request": {
+        "taskType": "stringProcess",
+        "data": "This should fail",
+        "taskId": "test-failure-002",
+        "shouldFail": true
+      },
+      "expected": "error_response_with_restart"
+    },
+    {
+      "description": "Múltiples tareas concurrentes",
+      "endpoint": "POST /process",
+      "batch": [
+        {
+          "taskType": "sum",
+          "data": [1, 2, 3],
+          "taskId": "concurrent-001"
+        },
+        {
+          "taskType": "stringProcess", 
+          "data": "concurrent test",
+          "taskId": "concurrent-002"
+        },
+        {
+          "taskType": "sum",
+          "data": [10, 20],
+          "taskId": "concurrent-003"
+        }
+      ]
+    },
+    {
+      "description": "Test de carga - suma grande",
+      "endpoint": "POST /process",
+      "request": {
+        "taskType": "sum",
+        "data": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+        "taskId": "load-test-001"
+      },
+      "expected_result": 210
+    }
+  ],
+  
+  "curl_examples": [
+    {
+      "name": "Health Check",
+      "command": "curl -X GET \"${API_URL}/health\""
+    },
+    {
+      "name": "Get Statistics",
+      "command": "curl -X GET \"${API_URL}/stats\""
+    },
+    {
+      "name": "Sum Request",
+      "command": "curl -X POST \"${API_URL}/process\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"taskType\":\"sum\",\"data\":[1,2,3,4,5],\"taskId\":\"curl-test-001\"}'"
+    },
+    {
+      "name": "String Processing",
+      "command": "curl -X POST \"${API_URL}/process\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"taskType\":\"stringProcess\",\"data\":\"Hello from curl!\",\"taskId\":\"curl-test-002\"}'"
+    },
+    {
+      "name": "Failure Test",
+      "command": "curl -X POST \"${API_URL}/process\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"taskType\":\"sum\",\"data\":[1,2,3],\"shouldFail\":true,\"taskId\":\"curl-failure-test\"}'"
+    }
+  ],
+
+  "postman_collection": {
+    "info": {
+      "name": "Actor Model Serverless API",
+      "description": "Collection para probar el sistema de actores serverless",
+      "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "variable": [
+      {
+        "key": "base_url",
+        "value": "{{API_GATEWAY_URL}}",
+        "description": "URL base del API Gateway"
+      }
+    ],
+    "item": [
+      {
+        "name": "Health Check",
+        "request": {
+          "method": "GET",
+          "header": [],
+          "url": {
+            "raw": "{{base_url}}/health",
+            "host": ["{{base_url}}"],
+            "path": ["health"]
+          }
+        }
+      },
+      {
+        "name": "Get Statistics", 
+        "request": {
+          "method": "GET",
+          "header": [],
+          "url": {
+            "raw": "{{base_url}}/stats",
+            "host": ["{{base_url}}"],
+            "path": ["stats"]
+          }
+        }
+      },
+      {
+        "name": "Process Sum Task",
+        "request": {
+          "method": "POST",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "mode": "raw",
+            "raw": "{\n  \"taskType\": \"sum\",\n  \"data\": [1, 2, 3, 4, 5],\n  \"taskId\": \"postman-sum-test\"\n}"
+          },
+          "url": {
+            "raw": "{{base_url}}/process",
+            "host": ["{{base_url}}"],
+            "path": ["process"]
+          }
+        }
+      },
+      {
+        "name": "Process String Task",
+        "request": {
+          "method": "POST",
+          "header": [
+            {
+              "key": "Content-Type", 
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "mode": "raw",
+            "raw": "{\n  \"taskType\": \"stringProcess\",\n  \"data\": \"Hello from Postman!\",\n  \"taskId\": \"postman-string-test\"\n}"
+          },
+          "url": {
+            "raw": "{{base_url}}/process",
+            "host": ["{{base_url}}"],
+            "path": ["process"]
+          }
+        }
+      },
+      {
+        "name": "Test Failure Handling",
+        "request": {
+          "method": "POST",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "mode": "raw", 
+            "raw": "{\n  \"taskType\": \"sum\",\n  \"data\": [1, 2, 3],\n  \"shouldFail\": true,\n  \"taskId\": \"postman-failure-test\"\n}"
+          },
+          "url": {
+            "raw": "{{base_url}}/process",
+            "host": ["{{base_url}}"],
+            "path": ["process"]
+          }
+        }
+      }
+    ]
+  }
+} 

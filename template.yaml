@@ -1,0 +1,176 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Actor Model Serverless Application
+  
+  Implementación de sistema de actores con Akka desplegado en AWS Lambda
+  con tolerancia a fallos y patrones de supervisión.
+
+# More info about Globals: https://github.com/awslabs/serverless-application-model/blob/master/docs/globals.rst
+Globals:
+  Function:
+    Timeout: 30
+    MemorySize: 1024
+
+Parameters:
+  Environment:
+    Type: String
+    Default: dev
+    Description: Environment name (dev, staging, prod)
+
+Resources:
+  ActorModelFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "actor-model-serverless-${Environment}"
+      Description: "Sistema de actores Akka en Lambda con tolerancia a fallos"
+      CodeUri: target/actor-model-serverless-1.0.0.jar
+      Handler: com.serverless.actors.lambda.ActorModelLambdaHandler::handleRequest
+      Runtime: java11
+      Timeout: 30
+      MemorySize: 1024
+      Environment:
+        Variables:
+          ENVIRONMENT: !Ref Environment
+          JAVA_TOOL_OPTIONS: "-XX:+UseG1GC -XX:MaxRAMPercentage=75"
+      Events:
+        ProcessTask:
+          Type: Api
+          Properties:
+            Path: /process
+            Method: post
+            RestApiId: !Ref ActorModelApi
+        HealthCheck:
+          Type: Api
+          Properties:
+            Path: /health
+            Method: get
+            RestApiId: !Ref ActorModelApi
+        GetStats:
+          Type: Api
+          Properties:
+            Path: /stats
+            Method: get
+            RestApiId: !Ref ActorModelApi
+        CorsOptions:
+          Type: Api
+          Properties:
+            Path: /{proxy+}
+            Method: options
+            RestApiId: !Ref ActorModelApi
+
+  ActorModelApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      Name: !Sub "actor-model-api-${Environment}"
+      StageName: !Ref Environment
+      Cors:
+        AllowMethods: "'GET,POST,OPTIONS'"
+        AllowHeaders: "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'"
+        AllowOrigin: "'*'"
+      DefinitionBody:
+        swagger: "2.0"
+        info:
+          title: "Actor Model Serverless API"
+          version: "1.0.0"
+          description: "API para sistema de actores con tolerancia a fallos"
+        paths:
+          /process:
+            post:
+              summary: "Procesar tarea con sistema de actores"
+              consumes:
+                - "application/json"
+              produces:
+                - "application/json"
+              parameters:
+                - in: "body"
+                  name: "TaskRequest"
+                  required: true
+                  schema:
+                    type: "object"
+                    required:
+                      - "taskType"
+                      - "data"
+                    properties:
+                      taskType:
+                        type: "string"
+                        enum: ["sum", "stringProcess"]
+                        description: "Tipo de tarea a procesar"
+                      data:
+                        description: "Datos para procesar (array para sum, string para stringProcess)"
+                      taskId:
+                        type: "string"
+                        description: "ID único de la tarea (opcional)"
+                      shouldFail:
+                        type: "boolean"
+                        description: "Simular fallo para testing (opcional)"
+              responses:
+                200:
+                  description: "Tarea procesada exitosamente"
+                400:
+                  description: "Request inválido"
+                500:
+                  description: "Error interno"
+              x-amazon-apigateway-integration:
+                uri: !Sub "arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${ActorModelFunction.Arn}/invocations"
+                passthroughBehavior: "when_no_match"
+                httpMethod: "POST"
+                type: "aws_proxy"
+          /health:
+            get:
+              summary: "Verificar estado del sistema"
+              produces:
+                - "application/json"
+              responses:
+                200:
+                  description: "Estado del sistema"
+              x-amazon-apigateway-integration:
+                uri: !Sub "arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${ActorModelFunction.Arn}/invocations"
+                passthroughBehavior: "when_no_match"
+                httpMethod: "POST"
+                type: "aws_proxy"
+          /stats:
+            get:
+              summary: "Obtener estadísticas del supervisor"
+              produces:
+                - "application/json"
+              responses:
+                200:
+                  description: "Estadísticas del sistema"
+              x-amazon-apigateway-integration:
+                uri: !Sub "arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${ActorModelFunction.Arn}/invocations"
+                passthroughBehavior: "when_no_match"
+                httpMethod: "POST"
+                type: "aws_proxy"
+
+  # CloudWatch Log Group para la función Lambda
+  ActorModelLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/actor-model-serverless-${Environment}"
+      RetentionInDays: 7
+
+Outputs:
+  ActorModelApi:
+    Description: "API Gateway endpoint URL para Actor Model Serverless"
+    Value: !Sub "https://${ActorModelApi}.execute-api.${AWS::Region}.amazonaws.com/${Environment}/"
+    Export:
+      Name: !Sub "${AWS::StackName}-ActorModelApi"
+  
+  ActorModelFunction:
+    Description: "Actor Model Lambda Function ARN"
+    Value: !GetAtt ActorModelFunction.Arn
+    Export:
+      Name: !Sub "${AWS::StackName}-ActorModelFunction"
+
+  HealthCheckEndpoint:
+    Description: "Health check endpoint"
+    Value: !Sub "https://${ActorModelApi}.execute-api.${AWS::Region}.amazonaws.com/${Environment}/health"
+    
+  ProcessEndpoint:
+    Description: "Task processing endpoint" 
+    Value: !Sub "https://${ActorModelApi}.execute-api.${AWS::Region}.amazonaws.com/${Environment}/process"
+
+  StatsEndpoint:
+    Description: "Statistics endpoint"
+    Value: !Sub "https://${ActorModelApi}.execute-api.${AWS::Region}.amazonaws.com/${Environment}/stats" 
